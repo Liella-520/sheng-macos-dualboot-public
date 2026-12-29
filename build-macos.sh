@@ -56,9 +56,14 @@ from pathlib import Path
 
 target = Path(sys.argv[1])
 record = target / 'tree/build/sheng-source-storage/NativeUfs.command.json'
-command = json.loads(record.read_text())
-if not any(arg in ('-DUNIXNU_SHENG_ROOT_PARTITION=userdata', '-DUNIXNU_SHENG_ROOT_PARTITION="userdata"') or 'UNIXNU_SHENG_ROOT_PARTITION=\\"userdata\\"' in arg for arg in command):
-    raise SystemExit('Refusing to package a boot image without the userdata GPT target')
+command = [str(arg) for arg in json.loads(record.read_text())]
+joined = ' '.join(command)
+source_cpp = (target / 'tree/package/SourceStorage.cpp').read_text() if (target / 'tree/package/SourceStorage.cpp').exists() else ''
+explicit_other = 'UNIXNU_SHENG_ROOT_PARTITION=' in joined and 'userdata' not in joined
+has_userdata = ('UNIXNU_SHENG_ROOT_PARTITION=' in joined and 'userdata' in joined) or ('#define UNIXNU_SHENG_ROOT_PARTITION "userdata"' in source_cpp)
+if explicit_other or not has_userdata:
+    raise SystemExit(f'Refusing to package a boot image without the userdata GPT target: {joined}')
+
 if not 0 < (target / 'boot/boot.img').stat().st_size <= 201326592:
     raise SystemExit('The boot image exceeds the 192 MiB boot_b partition')
 PY
