@@ -64,13 +64,29 @@ jobs:
           df -h "$BUILD_WORKSPACE"
           target="$BUILD_WORKSPACE/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos"
           mkdir -p artifacts
-          for file in "$target/boot/boot.img" "$target/package.manifest.json" "$target/runtime/data.dbr" \
-                      "$target/userdata/unixnu-root.json"; do
+          for file in "$target/boot/boot.img" "$target/package.manifest.json" "$target/runtime/data.dbr"; do
             age -r "$ARTIFACT_RECIPIENT" -o "artifacts/${file##*/}.age" "$file"
           done
-          zstd -T0 -3 -c "$target/userdata/unixnu-root.img" \
+          for json_file in "$target/userdata"/*.json; do
+            if [[ -f "$json_file" ]]; then
+              age -r "$ARTIFACT_RECIPIENT" -o "artifacts/${json_file##*/}.age" "$json_file"
+            fi
+          done
+          root_img=""
+          for candidate in "$target/userdata/unixnu-root.img" "$target/userdata/userdata-root.img" "$target/userdata"/*.img; do
+            if [[ -f "$candidate" ]]; then
+              root_img="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$root_img" ]]; then
+            ls -la "$target" "$target/userdata" >&2
+            exit 1
+          fi
+          root_name="${root_img##*/}"
+          zstd -T0 -3 -c "$root_img" \
             | age -r "$ARTIFACT_RECIPIENT" \
-            | split -b 1024m -a 3 - artifacts/unixnu-root.img.zst.age.part-
+            | split -b 1024m -a 3 - "artifacts/${root_name}.zst.age.part-"
           cd artifacts
           shasum -a 256 *.age *.age.part-* > SHA256SUMS
       - name: Encrypt the diagnostic log
@@ -88,7 +104,7 @@ jobs:
           tag="sheng-macos-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           if [[ $PACKAGE_STATUS == success ]]; then
             files=(artifacts/*.age artifacts/*.age.part-* artifacts/SHA256SUMS)
-            description="Encrypted device-specific images. The root image targets the linux partition."
+            description="Encrypted device-specific images. The root image targets the userdata partition."
           else
             files=(diagnostics/sheng-build.log.age)
             description="Encrypted diagnostic log from an unsuccessful build."
