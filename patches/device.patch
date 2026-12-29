@@ -55,10 +55,10 @@ index f156781..31228e6 100644
 @@ -185,7 +192,7 @@ void ufsBench(void)
      }
    }
-   record = target / 'tree/build/sheng-source-storage/NativeUfs.command.json'
-command = json.loads(record.read_text())
-if not any(arg in ('-DUNIXNU_SHENG_ROOT_PARTITION=userdata', '-DUNIXNU_SHENG_ROOT_PARTITION="userdata"') or 'UNIXNU_SHENG_ROOT_PARTITION=\\"userdata\\"' in arg for arg in command):
-    raise SystemExit('Refusing to package a boot image without the userdata GPT target')
+   const uint64_t first = part + (1ULL << 20) / 4096, blocks = (14304ULL << 20) / 4096;
+-  printf("ufsbench userdata lun=%u first=%llu blocks=%llu region=%llu+%llu\n", lun, (unsigned long long)part,
++  printf("ufsbench " UNIXNU_SHENG_ROOT_PARTITION " lun=%u first=%llu blocks=%llu region=%llu+%llu\n", lun, (unsigned long long)part,
+          (unsigned long long)partBlocks, (unsigned long long)first, (unsigned long long)blocks);
    BenchWorker *workers = static_cast<BenchWorker *>(IOMallocZero(sizeof(BenchWorker) * 32));
    if (!workers) { printf("ufsbench: no memory\n"); return; }
 diff --git a/porting.toml b/porting.toml
